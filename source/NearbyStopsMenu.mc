@@ -62,6 +62,19 @@ class NearbyStopsDelegate extends WatchUi.Menu2InputDelegate {
             return;
         }
 
+        if (idx == -2) {
+            var fav = FavoriteStore.getFavorite();
+            if (fav != null) {
+                var fDiva = fav["diva"] as Number;
+                var fName = fav["name"] as String;
+                var fMode = fav["modeLabel"] as String?;
+                var fStopIds = fav["stopIds"] as Array<String>?;
+                var depViewFav = new DeparturesView(fDiva, fName, fMode, fStopIds);
+                WatchUi.pushView(depViewFav, new DeparturesDelegate(depViewFav), WatchUi.SLIDE_LEFT);
+            }
+            return;
+        }
+
         if (idx >= 0 && idx < _stops.size()) {
             var stop = _stops[idx];
             var diva = stop["diva"] as Number;
@@ -115,6 +128,14 @@ module NearbyStopsMenuBuilder {
                 sub = sub + " · " + summary;
             }
             menu.addItem(new WatchUi.MenuItem(name, sub, i, null));
+        }
+
+        var fav = FavoriteStore.getFavorite();
+        if (fav != null) {
+            var fName = fav["name"] as String;
+            var fMode = fav["modeLabel"];
+            var fSub = (fMode instanceof String) ? (fName + " · " + (fMode as String)) : fName;
+            menu.addItem(new WatchUi.MenuItem("Favorit", fSub, -2, null));
         }
 
         menu.addItem(new WatchUi.MenuItem("GPS aktualisieren", "Standort neu suchen", -1, null));

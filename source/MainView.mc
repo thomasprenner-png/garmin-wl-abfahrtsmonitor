@@ -53,6 +53,19 @@ class MainView extends WatchUi.View {
         }
         stopGps();
         stopAnimTimer();
+
+        var fav = FavoriteStore.getFavorite();
+        if (fav != null) {
+            _menuShown = true;
+            var diva = fav["diva"] as Number;
+            var name = fav["name"] as String;
+            var modeLabel = fav["modeLabel"] as String?;
+            var stopIds = fav["stopIds"] as Array<String>?;
+            var depView = new DeparturesView(diva, name, modeLabel, stopIds);
+            WatchUi.pushView(depView, new DeparturesDelegate(depView), WatchUi.SLIDE_LEFT);
+            return;
+        }
+
         openNearbyStops(VIENNA_CENTER_LAT, VIENNA_CENTER_LON);
     }
 
@@ -196,14 +209,43 @@ class MainView extends WatchUi.View {
         dc.setColor(0x9AA4B2, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, cardY + (cardH * 0.70).toNumber(), Graphics.FONT_XTINY, _subText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        // Bottom pill hint (proportional & safely inside bottom chord)
-        var hintW = (w * 0.54).toNumber();
-        var hintH = (h * 0.088).toNumber();
+        // Bottom pill hint: Favorite fallback if set, otherwise Wien Zentrum
+        var fav = FavoriteStore.getFavorite();
+        var hintW = (w * 0.62).toNumber();
+        var hintH = (h * 0.092).toNumber();
         var hintY = (h * 0.73).toNumber();
         dc.setColor(0x232833, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(cx - (hintW / 2), hintY, hintW, hintH, hintH / 2);
-        dc.setColor(0xD0D7E2, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, hintY + (hintH / 2), Graphics.FONT_XTINY, "Wien Zentrum", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        if (fav != null) {
+            var favName = fav["name"] as String;
+            var maxHintW = hintW - 34;
+            var label = truncateHint(dc, favName, Graphics.FONT_XTINY, maxHintW);
+            var tw = dc.getTextWidthInPixels(label, Graphics.FONT_XTINY);
+            var startX = cx - (tw / 2) + 6;
+            dc.setColor(0xFFD54F, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(startX - 10, hintY + (hintH / 2), 4);
+            dc.setColor(0xFFD54F, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(startX, hintY + (hintH / 2), Graphics.FONT_XTINY, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        } else {
+            dc.setColor(0xD0D7E2, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, hintY + (hintH / 2), Graphics.FONT_XTINY, "Wien Zentrum", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+    }
+
+    private function truncateHint(dc as Dc, text as String, font as FontType, maxWidth as Number) as String {
+        if (dc.getTextWidthInPixels(text, font) <= maxWidth) {
+            return text;
+        }
+        var len = text.length();
+        while (len > 1) {
+            len--;
+            var candidate = text.substring(0, len) + "...";
+            if (dc.getTextWidthInPixels(candidate, font) <= maxWidth) {
+                return candidate;
+            }
+        }
+        return text;
     }
 }
 

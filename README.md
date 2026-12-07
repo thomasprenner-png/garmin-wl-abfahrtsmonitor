@@ -12,6 +12,7 @@ Eine Connect IQ Watch-App (inkl. Glance-Ansicht) für die **Garmin Forerunner 96
   - Störungs- und Stau-Indikator (`! Störung`, `Stau`)
   - Auto-Refresh alle 30 Sekunden (Fair-Use-konform) sowie manueller Refresh per `START`-Taste
   - Bedienung per Tasten (`UP`/`DOWN`/`START`/`BACK`) und Touchscreen (Wischen/Tippen)
+- **Favoriten-Fallback ohne GPS**: Über die `MENU`-Taste (lang drücken) in der Abfahrtsansicht lässt sich eine Station als Favorit speichern – im GPS-Suchbildschirm reicht dann ein Tipp (oder `START`), um sie direkt ohne GPS-Fix zu öffnen.
 - **Glance-Ansicht**: Zeigt in der Widget-Schleife die zuletzt gewählte Haltestelle als schnellen Einstieg.
 
 ## Bauen & im Simulator testen

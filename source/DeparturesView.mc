@@ -18,11 +18,16 @@ class DeparturesView extends WatchUi.View {
     private var _isLoading as Boolean;
     private var _errorMessage as String?;
     private var _lastUpdated as String?;
+    private var _statusNotice as String?;
     private var _scrollIndex as Number;
 
     private var _refreshTimer as Timer.Timer?;
+    private var _marqueeTimer as Timer.Timer?;
+    private var _marqueeTick as Number;
+    private var _needsMarquee as Boolean;
     private const ROWS_PER_PAGE = 3;
     private const REFRESH_INTERVAL_MS = 30000;
+    private const MARQUEE_INTERVAL_MS = 100;
 
     function initialize(diva as Number, stopName as String, modeLabel as String?, stopIds as Array<String>?) {
         View.initialize();
@@ -36,24 +41,46 @@ class DeparturesView extends WatchUi.View {
         _isLoading = true;
         _errorMessage = null;
         _lastUpdated = null;
+        _statusNotice = null;
         _scrollIndex = 0;
         _refreshTimer = null;
+        _marqueeTimer = null;
+        _marqueeTick = 0;
+        _needsMarquee = false;
     }
 
     function onShow() as Void {
         refresh();
         startAutoRefresh();
+        startMarqueeTimer();
     }
 
     function onHide() as Void {
         stopAutoRefresh();
+        stopMarqueeTimer();
     }
 
     function refresh() as Void {
         _isLoading = true;
         _errorMessage = null;
+        _statusNotice = null;
         WatchUi.requestUpdate();
         _api.fetchDepartures(_diva, _stopIds, method(:onApiResult));
+    }
+
+    function isCurrentFavorite() as Boolean {
+        return FavoriteStore.isFavorite(_diva, _modeLabel);
+    }
+
+    function toggleFavorite() as Void {
+        if (isCurrentFavorite()) {
+            FavoriteStore.clearFavorite();
+            _statusNotice = "Favorit entfernt";
+        } else {
+            FavoriteStore.saveFavorite(_diva, _stopName, _modeLabel, _stopIds);
+            _statusNotice = "Als Favorit gespeichert";
+        }
+        WatchUi.requestUpdate();
     }
 
     function onApiResult(success as Boolean, result as Dictionary or String) as Void {
@@ -93,6 +120,7 @@ class DeparturesView extends WatchUi.View {
             var maxIdx = _departures.size() - ROWS_PER_PAGE;
             if (_scrollIndex < maxIdx) {
                 _scrollIndex += 1;
+                _marqueeTick = 0;
                 WatchUi.requestUpdate();
             }
         }
@@ -101,6 +129,7 @@ class DeparturesView extends WatchUi.View {
     function scrollUp() as Void {
         if (_scrollIndex > 0) {
             _scrollIndex -= 1;
+            _marqueeTick = 0;
             WatchUi.requestUpdate();
         }
     }
@@ -115,6 +144,27 @@ class DeparturesView extends WatchUi.View {
         if (_refreshTimer != null) {
             _refreshTimer.stop();
             _refreshTimer = null;
+        }
+    }
+
+    private function startMarqueeTimer() as Void {
+        stopMarqueeTimer();
+        _marqueeTick = 0;
+        _marqueeTimer = new Timer.Timer();
+        _marqueeTimer.start(method(:onMarqueeTick), MARQUEE_INTERVAL_MS, true);
+    }
+
+    private function stopMarqueeTimer() as Void {
+        if (_marqueeTimer != null) {
+            _marqueeTimer.stop();
+            _marqueeTimer = null;
+        }
+    }
+
+    function onMarqueeTick() as Void {
+        if (_needsMarquee) {
+            _marqueeTick++;
+            WatchUi.requestUpdate();
         }
     }
 
@@ -133,6 +183,7 @@ class DeparturesView extends WatchUi.View {
         // Pure AMOLED black background
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
+        _needsMarquee = false;
 
         // Top Wiener Linien red accent arc hugging the circular bezel
         dc.setPenWidth(5);
@@ -140,15 +191,18 @@ class DeparturesView extends WatchUi.View {
         dc.drawArc(cx, cy, (w / 2) - 5, Graphics.ARC_COUNTER_CLOCKWISE, 70, 110);
         dc.setPenWidth(1);
 
-        // Header: Station name strictly fitted inside the top circular chord
-        var titleY = (h * 0.102).toNumber();
-        var titleMaxW = circleSafeWidth(w, titleY, 22);
+        // Header: Station name always in crisp FONT_TINY with smooth marquee if wider than top chord
+        var titleY = (h * 0.085).toNumber();
+        var titleFont = Graphics.FONT_TINY;
+        var titleFontH = dc.getFontHeight(titleFont);
+        var titleMaxW = circleSafeWidth(w, titleY + (titleFontH / 2), 14);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var titleText = truncateToWidth(dc, _stopName, Graphics.FONT_TINY, titleMaxW);
-        dc.drawText(cx, titleY, Graphics.FONT_TINY, titleText, Graphics.TEXT_JUSTIFY_CENTER);
+        drawMarqueeText(dc, _stopName, titleFont, cx - (titleMaxW / 2), titleY, titleMaxW, titleFontH, true);
 
-        // Subheader: Mode + live dot + time / warning
-        drawSubHeader(dc, w, cx, (h * 0.180).toNumber());
+        // Subheader: Mode + live dot + time / warning (tightly tucked below title)
+        var subY = titleY + (titleFontH * 0.82).toNumber();
+        var subFontH = dc.getFontHeight(Graphics.FONT_XTINY);
+        drawSubHeader(dc, w, cx, subY);
 
         // Loading state (no cached departures yet)
         if (_isLoading && _departures.size() == 0) {
@@ -168,10 +222,12 @@ class DeparturesView extends WatchUi.View {
             return;
         }
 
-        // Draw 3 circle-safe rounded departure cards
-        var cardTop = (h * 0.250).toNumber();
-        var cardH = (h * 0.174).toNumber();
-        var cardGap = (h * 0.016).toNumber();
+        // Compute card area strictly between subheader bottom and footer top -> ZERO overlap guaranteed
+        var footerY = (h * 0.850).toNumber();
+        var cardTop = subY + subFontH + 4;
+        var cardGap = (h * 0.014).toNumber();
+        var availH = (footerY - 8) - cardTop;
+        var cardH = (availH - (cardGap * 2)) / ROWS_PER_PAGE;
 
         var endIdx = _scrollIndex + ROWS_PER_PAGE;
         if (endIdx > _departures.size()) {
@@ -182,10 +238,10 @@ class DeparturesView extends WatchUi.View {
             var slot = i - _scrollIndex;
             var y = cardTop + (slot * (cardH + cardGap));
 
-            // Compute exact safe width at the card's outer circular edge
-            var outerY = (y < cy && (cy - y) > ((y + cardH) - cy)) ? y : (y + cardH);
-            var cardW = circleSafeWidth(w, outerY, 16);
-            var maxCardW = (w * 0.88).toNumber();
+            // Compute exact safe width at the card's outer circular edge (accounting for rounded corners)
+            var outerY = (y < cy && (cy - y) > ((y + cardH) - cy)) ? (y + 6) : (y + cardH - 6);
+            var cardW = circleSafeWidth(w, outerY, 10);
+            var maxCardW = (w * 0.90).toNumber();
             if (cardW > maxCardW) { cardW = maxCardW; }
             var x = (w - cardW) / 2;
 
@@ -198,9 +254,8 @@ class DeparturesView extends WatchUi.View {
         }
 
         // Footer strictly inside bottom circular chord
-        var footerY = (h * 0.835).toNumber();
         var footerFontH = dc.getFontHeight(Graphics.FONT_XTINY);
-        var footerMaxW = circleSafeWidth(w, footerY + footerFontH, 20);
+        var footerMaxW = circleSafeWidth(w, footerY + footerFontH, 16);
         dc.setColor(0x7A8494, Graphics.COLOR_TRANSPARENT);
         var footerStr = (_departures.size() > ROWS_PER_PAGE)
             ? ((_scrollIndex + 1).toString() + "–" + endIdx.toString() + " / " + _departures.size().toString())
@@ -211,23 +266,32 @@ class DeparturesView extends WatchUi.View {
 
     private function drawSubHeader(dc as Dc, w as Number, cx as Number, y as Number) as Void {
         var sub = "";
-        if (_modeLabel != null) {
-            sub = _modeLabel as String;
-        }
-        if (_isLoading) {
-            sub = (sub.length() > 0) ? (sub + " · Lade...") : "Aktualisiere...";
-        } else if (_lastUpdated != null) {
-            sub = (sub.length() > 0) ? (sub + " · " + (_lastUpdated as String)) : ("Stand " + (_lastUpdated as String));
-        }
-
         var dotColor = 0x00E676;
         var textColor = 0x9AA4B2;
-        if (_isLoading) {
-            dotColor = 0x40C4FF;
-        } else if (_trafficCount > 0) {
+
+        if (_statusNotice != null) {
+            sub = _statusNotice as String;
             dotColor = 0xFFD54F;
             textColor = 0xFFD54F;
-            sub = sub + " · !";
+        } else {
+            if (_modeLabel != null) {
+                sub = _modeLabel as String;
+            }
+            if (_isLoading) {
+                sub = (sub.length() > 0) ? (sub + " · Lade...") : "Aktualisiere...";
+                dotColor = 0x40C4FF;
+            } else if (_lastUpdated != null) {
+                sub = (sub.length() > 0) ? (sub + " · " + (_lastUpdated as String)) : ("Stand " + (_lastUpdated as String));
+            }
+
+            if (isCurrentFavorite() && !_isLoading) {
+                dotColor = 0xFFD54F;
+            }
+            if (_trafficCount > 0 && !_isLoading) {
+                dotColor = 0xFF8A65;
+                textColor = 0xFFD54F;
+                sub = sub + " · !";
+            }
         }
 
         var maxSubW = circleSafeWidth(w, y, 26) - 16;
@@ -298,15 +362,16 @@ class DeparturesView extends WatchUi.View {
         var cdReserveW = 58;
 
         if (firstCd <= 0) {
-            var pillW = (screenW * 0.145).toNumber();
-            var pillH = (cardH * 0.44).toNumber();
+            var nowStr = "0'";
+            var pillW = dc.getTextWidthInPixels(nowStr, Graphics.FONT_TINY) + 20;
+            var pillH = (cardH * 0.48).toNumber();
             var pillX = rightPad - pillW;
             var pillY = y + ((cardH - pillH) / 2);
             dc.setColor(0x00C853, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle(pillX, pillY, pillW, pillH, 8);
+            dc.fillRoundedRectangle(pillX, pillY, pillW, pillH, 9);
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(pillX + (pillW / 2), pillY + (pillH / 2), Graphics.FONT_XTINY, "JETZT", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            cdReserveW = pillW + 8;
+            dc.drawText(pillX + (pillW / 2), pillY + (pillH / 2), Graphics.FONT_TINY, nowStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            cdReserveW = pillW + 10;
         } else {
             var cdStr = firstCd.toString() + "'";
             if (firstCd <= 2) {
@@ -319,16 +384,19 @@ class DeparturesView extends WatchUi.View {
             cdReserveW = dc.getTextWidthInPixels(cdStr, cdFont) + 10;
         }
 
-        // Center text block: Destination + follow-up times
+        // Center text block: Destination + follow-up times with clean vertical separation
         var textX = badgeX + badgeW + 10;
         var maxTextW = (rightPad - cdReserveW) - textX;
         if (maxTextW < 40) { maxTextW = 40; }
 
+        // Destination always in readable FONT_TINY with smooth marquee if longer than card width
+        var destFont = Graphics.FONT_TINY;
+        var destFontH = dc.getFontHeight(destFont);
+        var destY = y + 7;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var destText = truncateToWidth(dc, towards, Graphics.FONT_TINY, maxTextW);
-        dc.drawText(textX, y + (cardH * 0.14).toNumber(), Graphics.FONT_TINY, destText, Graphics.TEXT_JUSTIFY_LEFT);
+        drawMarqueeText(dc, towards, destFont, textX, destY, maxTextW, destFontH, false);
 
-        // Secondary line: follow-up departures + traffic/planned tag
+        // Secondary line: follow-up departures anchored cleanly at bottom of card
         var nextStr = "";
         if (cds.size() > 1) {
             nextStr = cds[1].toString() + "'";
@@ -345,7 +413,9 @@ class DeparturesView extends WatchUi.View {
         if (nextStr.length() > 0) {
             dc.setColor(trafficjam ? 0xFF8A65 : 0x8E99A8, Graphics.COLOR_TRANSPARENT);
             var subTrunc = truncateToWidth(dc, nextStr, Graphics.FONT_XTINY, maxTextW);
-            dc.drawText(textX, y + (cardH * 0.56).toNumber(), Graphics.FONT_XTINY, subTrunc, Graphics.TEXT_JUSTIFY_LEFT);
+            var subH = dc.getFontHeight(Graphics.FONT_XTINY);
+            var subY = y + cardH - subH - 5;
+            dc.drawText(textX, subY, Graphics.FONT_XTINY, subTrunc, Graphics.TEXT_JUSTIFY_LEFT);
         }
     }
 
@@ -408,6 +478,42 @@ class DeparturesView extends WatchUi.View {
         return 0x455A64;
     }
 
+    // Draws text in full size; if wider than maxWidth, smoothly scrolls inside a clipped box
+    private function drawMarqueeText(dc as Dc, text as String, font as FontType, x as Number, y as Number, maxWidth as Number, height as Number, centerIfFits as Boolean) as Void {
+        var textW = dc.getTextWidthInPixels(text, font);
+        if (textW <= maxWidth) {
+            if (centerIfFits) {
+                dc.drawText(x + (maxWidth / 2), y, font, text, Graphics.TEXT_JUSTIFY_CENTER);
+            } else {
+                dc.drawText(x, y, font, text, Graphics.TEXT_JUSTIFY_LEFT);
+            }
+            return;
+        }
+
+        _needsMarquee = true;
+        var overflow = textW - maxWidth;
+        var speedPx = 3;
+        var pauseStart = 15; // 1.5s pause at beginning
+        var scrollTicks = (overflow / speedPx) + 1;
+        var pauseEnd = 12;   // 1.2s pause at end
+        var cycle = pauseStart + scrollTicks + pauseEnd;
+
+        var t = _marqueeTick % cycle;
+        var offset = 0;
+        if (t >= pauseStart) {
+            if (t < pauseStart + scrollTicks) {
+                offset = (t - pauseStart) * speedPx;
+                if (offset > overflow) { offset = overflow; }
+            } else {
+                offset = overflow;
+            }
+        }
+
+        dc.setClip(x, y, maxWidth, height);
+        dc.drawText(x - offset, y, font, text, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.clearClip();
+    }
+
     private function truncateToWidth(dc as Dc, text as String, font as FontType, maxWidth as Number) as String {
         if (dc.getTextWidthInPixels(text, font) <= maxWidth) {
             return text;
@@ -424,6 +530,32 @@ class DeparturesView extends WatchUi.View {
     }
 }
 
+class DeparturesMenuDelegate extends WatchUi.Menu2InputDelegate {
+
+    private var _view as DeparturesView;
+
+    function initialize(view as DeparturesView) {
+        Menu2InputDelegate.initialize();
+        _view = view;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var id = item.getId();
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        if (id != null && id instanceof Symbol) {
+            if (id == :fav) {
+                _view.toggleFavorite();
+            } else if (id == :refresh) {
+                _view.refresh();
+            }
+        }
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+}
+
 class DeparturesDelegate extends WatchUi.BehaviorDelegate {
 
     private var _view as DeparturesView;
@@ -431,6 +563,18 @@ class DeparturesDelegate extends WatchUi.BehaviorDelegate {
     function initialize(view as DeparturesView) {
         BehaviorDelegate.initialize();
         _view = view;
+    }
+
+    function onMenu() as Boolean {
+        var menu = new WatchUi.Menu2({ :title => "Optionen" });
+        if (_view.isCurrentFavorite()) {
+            menu.addItem(new WatchUi.MenuItem("Favorit entfernen", "GPS-Fallback löschen", :fav, null));
+        } else {
+            menu.addItem(new WatchUi.MenuItem("Als Favorit", "Als GPS-Fallback setzen", :fav, null));
+        }
+        menu.addItem(new WatchUi.MenuItem("Aktualisieren", "Jetzt neu laden", :refresh, null));
+        WatchUi.pushView(menu, new DeparturesMenuDelegate(_view), WatchUi.SLIDE_LEFT);
+        return true;
     }
 
     function onNextPage() as Boolean {
