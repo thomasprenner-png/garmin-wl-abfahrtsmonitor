@@ -1,0 +1,19 @@
+# Compiled Connect IQ outputs
+bin/
+*.prg
+*.iq
+*.prg.debug.xml
+
+# Garmin Developer Keys (never commit private keys!)
+*.der
+*.pem
+*.key
+
+# Raw Wiener Linien OGD CSV downloads (re-downloadable via scripts/update_stops.ps1 -Download)
+data/*.csv
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
