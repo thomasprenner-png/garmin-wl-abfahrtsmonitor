@@ -1,6 +1,6 @@
 # WL Abfahrten – Garmin Connect IQ Watch App
 
-Eine Connect IQ Watch-App (inkl. Glance-Ansicht) für **Garmin Forerunner 965**, **Forerunner 165 / 165 Music** und **vívoactive 5 (42 mm)**, die per GPS nahegelegene Wiener-Linien-Haltestellen findet und nach Auswahl die Live-Abfahrten der nächsten U-Bahnen, Straßenbahnen (Bims) und Busse über die offizielle **Wiener Linien Realtime OpenData API** anzeigt.
+Eine Connect IQ Watch-App (inkl. Glance-Ansicht) für **Garmin Forerunner 965**, **Forerunner 165 / 165 Music**, **vívoactive 5 (42 mm)** und **fēnix 8 (47/51 mm AMOLED & 51 mm Solar)**, die per GPS nahegelegene Wiener-Linien-Haltestellen findet und nach Auswahl die Live-Abfahrten der nächsten U-Bahnen, Straßenbahnen (Bims) und Busse über die offizielle **Wiener Linien Realtime OpenData API** anzeigt.
 
 > **Fertige `.prg`-Dateien** zum direkten Kopieren in `GARMIN\Apps\` findest du jeweils unter **Releases**.
 
@@ -37,6 +37,10 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release -Device fr16
 
 # Release-Build für vívoactive 5 (42 mm)
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release -Device vivoactive5
+
+# Release-Build für fēnix 8 (47/51 mm AMOLED & 51 mm Solar)
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release -Device fenix847mm
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release -Device fenix8solar51mm
 ```
 
 > **Tipp für den Simulator**: Unter **Simulation → Activity Data → Set Position** z. B. `48.2085, 16.3731` (Stephansplatz) oder `48.1986, 16.3700` (Karlsplatz) eintragen — oder im Startbildschirm direkt `START` drücken, um mit Wien Zentrum zu testen.

@@ -6,6 +6,8 @@
             <iq:product id="fr165"/>
             <iq:product id="fr165m"/>
             <iq:product id="vivoactive5"/>
+            <iq:product id="fenix847mm"/>
+            <iq:product id="fenix8solar51mm"/>
         </iq:products>
         <iq:permissions>
             <iq:uses-permission id="Communications"/>
