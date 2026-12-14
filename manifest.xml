@@ -3,6 +3,8 @@
     <iq:application id="a8f3b2c1-4d9e-4f1a-8b6c-2e5d9a1c7f04" type="watch-app" name="@Strings.AppName" entry="AbfahrtsmonitorApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.2.0">
         <iq:products>
             <iq:product id="fr965"/>
+            <iq:product id="fr165"/>
+            <iq:product id="fr165m"/>
             <iq:product id="vivoactive5"/>
         </iq:products>
         <iq:permissions>

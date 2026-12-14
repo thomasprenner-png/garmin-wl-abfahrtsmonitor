@@ -1,11 +1,13 @@
-# WL Abfahrten – Garmin Forerunner 965 Watch App
+# WL Abfahrten – Garmin Connect IQ Watch App
 
-Eine Connect IQ Watch-App (inkl. Glance-Ansicht) für die **Garmin Forerunner 965**, die per GPS nahegelegene Wiener-Linien-Haltestellen findet und nach Auswahl die Live-Abfahrten der nächsten U-Bahnen, Straßenbahnen (Bims) und Busse über die offizielle **Wiener Linien Realtime OpenData API** anzeigt.
+Eine Connect IQ Watch-App (inkl. Glance-Ansicht) für **Garmin Forerunner 965**, **Forerunner 165 / 165 Music** und **vívoactive 5 (42 mm)**, die per GPS nahegelegene Wiener-Linien-Haltestellen findet und nach Auswahl die Live-Abfahrten der nächsten U-Bahnen, Straßenbahnen (Bims) und Busse über die offizielle **Wiener Linien Realtime OpenData API** anzeigt.
+
+> **Fertige `.prg`-Dateien** zum direkten Kopieren in `GARMIN\Apps\` findest du jeweils unter **Releases**.
 
 ## Funktionen
 
-- **GPS-Haltestellensuche ohne Extra-Server**: Alle 2.008 Wiener-Linien-Haltestellen (aus `wienerlinien-ogd-haltestellen.csv`) sind in 16 speicherschonenden Kacheln (4×4-Raster) direkt in der App eingebettet. Beim Start werden die 12 nächsten Stationen inkl. Entfernung in Metern angezeigt.
-- **Echtzeit-Abfahrtsmonitor**: Ruft `https://www.wienerlinien.at/ogd_realtime/monitor?diva=<DIVA>` für die gewählte Station ab und zeigt alle Linien und Fahrtrichtungen sortiert nach der nächsten Abfahrt an.
+- **GPS-Haltestellensuche ohne Extra-Server**: Alle 2.008 Wiener-Linien-Haltestellen (aus `wienerlinien-ogd-haltestellen.csv`) sind in 36 speicherschonenden Kacheln (6×6-Raster) direkt in der App eingebettet. Beim Start werden die 12 nächsten Stationen inkl. Entfernung und Verkehrsmitteln angezeigt.
+- **Echtzeit-Abfahrtsmonitor**: Ruft die Wiener Linien Realtime API für die gewählte Station (bei Knoten mit Zwischen-Auswahl **U-Bahn / Bim / Bus**) ab und sortiert alle Linien **alphabetisch** (Nachtbusse immer ganz unten).
 - **AMOLED-UI für Forerunner 965 (454×454)**:
   - Authentische Wiener-Linien-Farben (U1–U6, Bim, Bus, Nachtbus, S-Bahn)
   - Farbcodierter Countdown (`*` grün bei sofortiger Abfahrt, gelb bei ≤ 2 Min., weiß sonst) plus Folgeabfahrten
@@ -28,6 +30,10 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Run
 
 # Release-Build für Forerunner 965
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release -Device fr965
+
+# Release-Build für Forerunner 165 / 165 Music
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release -Device fr165
+powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release -Device fr165m
 
 # Release-Build für vívoactive 5 (42 mm)
 powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Release -Device vivoactive5

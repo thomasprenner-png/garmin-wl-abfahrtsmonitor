@@ -343,14 +343,55 @@ class WienerLinienApi {
     private function sortDepartureRows(rows as Array<Dictionary>) as Void {
         for (var i = 1; i < rows.size(); i++) {
             var cur = rows[i];
-            var curCd = (cur["countdowns"] as Array<Number>)[0];
             var j = i - 1;
-            while (j >= 0 && ((rows[j]["countdowns"] as Array<Number>)[0] > curCd)) {
+            while (j >= 0 && compareDepartureRows(rows[j], cur) > 0) {
                 rows[j + 1] = rows[j];
                 j--;
             }
             rows[j + 1] = cur;
         }
+    }
+
+    // Night buses always at the bottom; otherwise alphabetical by line name, then destination
+    private function compareDepartureRows(a as Dictionary, b as Dictionary) as Number {
+        var aNight = isNightBus(a) ? 1 : 0;
+        var bNight = isNightBus(b) ? 1 : 0;
+        if (aNight != bNight) {
+            return aNight - bNight;
+        }
+        var lineCmp = compareStrings(a["line"] as String, b["line"] as String);
+        if (lineCmp != 0) {
+            return lineCmp;
+        }
+        return compareStrings(a["towards"] as String, b["towards"] as String);
+    }
+
+    private function isNightBus(row as Dictionary) as Boolean {
+        var vType = row["type"] as String;
+        if (vType.find("Night") != null) {
+            return true;
+        }
+        var line = (row["line"] as String).toUpper();
+        if (line.length() >= 2) {
+            var chars = line.toCharArray();
+            if (chars[0] == 'N' && chars[1] >= '0' && chars[1] <= '9') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function compareStrings(a as String, b as String) as Number {
+        var ca = a.toUpper().toCharArray();
+        var cb = b.toUpper().toCharArray();
+        var minLen = (ca.size() < cb.size()) ? ca.size() : cb.size();
+        for (var i = 0; i < minLen; i++) {
+            var diff = ca[i].toNumber() - cb[i].toNumber();
+            if (diff != 0) {
+                return diff;
+            }
+        }
+        return ca.size() - cb.size();
     }
 
     private function cleanText(text as String) as String {
