@@ -14,10 +14,10 @@ class DeparturesView extends WatchUi.View {
     private var _api as WienerLinienApi;
 
     private var _departures as Array<Dictionary>;
+    private var _trafficInfos as Array<Dictionary>;
     private var _trafficCount as Number;
     private var _isLoading as Boolean;
     private var _errorMessage as String?;
-    private var _lastUpdated as String?;
     private var _statusNotice as String?;
     private var _scrollIndex as Number;
 
@@ -37,10 +37,10 @@ class DeparturesView extends WatchUi.View {
         _stopIds = stopIds;
         _api = new WienerLinienApi();
         _departures = [] as Array<Dictionary>;
+        _trafficInfos = [] as Array<Dictionary>;
         _trafficCount = 0;
         _isLoading = true;
         _errorMessage = null;
-        _lastUpdated = null;
         _statusNotice = null;
         _scrollIndex = 0;
         _refreshTimer = null;
@@ -72,12 +72,16 @@ class DeparturesView extends WatchUi.View {
         return FavoriteStore.isFavorite(_diva, _modeLabel);
     }
 
+    function getTrafficInfos() as Array<Dictionary> {
+        return _trafficInfos;
+    }
+
     function toggleFavorite() as Void {
         if (isCurrentFavorite()) {
-            FavoriteStore.clearFavorite();
-            _statusNotice = "Favorit entfernt";
+            FavoriteStore.removeFavorite(_diva, _modeLabel);
+            _statusNotice = "Aus Favoriten entfernt";
         } else {
-            FavoriteStore.saveFavorite(_diva, _stopName, _modeLabel, _stopIds);
+            FavoriteStore.addFavorite(_diva, _stopName, _modeLabel, _stopIds);
             _statusNotice = "Als Favorit gespeichert";
         }
         WatchUi.requestUpdate();
@@ -93,8 +97,14 @@ class DeparturesView extends WatchUi.View {
             } else {
                 _departures = [] as Array<Dictionary>;
             }
+            var ti = resDict["trafficInfos"];
+            if (ti instanceof Array) {
+                _trafficInfos = ti as Array<Dictionary>;
+            } else {
+                _trafficInfos = [] as Array<Dictionary>;
+            }
             var tc = resDict["trafficCount"];
-            _trafficCount = (tc instanceof Number) ? (tc as Number) : 0;
+            _trafficCount = (tc instanceof Number) ? (tc as Number) : _trafficInfos.size();
 
             var stopTitle = resDict["stopTitle"];
             if (stopTitle instanceof String && (stopTitle as String).length() > 0) {
@@ -106,10 +116,9 @@ class DeparturesView extends WatchUi.View {
                 if (_scrollIndex < 0) { _scrollIndex = 0; }
             }
 
-            var clock = System.getClockTime();
-            _lastUpdated = clock.hour.format("%02d") + ":" + clock.min.format("%02d");
             _errorMessage = null;
         } else {
+            // Keep existing _departures on temporary error; only full-screen error if empty
             _errorMessage = (result instanceof String) ? (result as String) : "Fehler beim Laden";
         }
         WatchUi.requestUpdate();
@@ -265,6 +274,9 @@ class DeparturesView extends WatchUi.View {
     }
 
     private function drawSubHeader(dc as Dc, w as Number, cx as Number, y as Number) as Void {
+        var clock = System.getClockTime();
+        var nowStr = clock.hour.format("%02d") + ":" + clock.min.format("%02d");
+
         var sub = "";
         var dotColor = 0x00E676;
         var textColor = 0x9AA4B2;
@@ -273,6 +285,10 @@ class DeparturesView extends WatchUi.View {
             sub = _statusNotice as String;
             dotColor = 0xFFD54F;
             textColor = 0xFFD54F;
+        } else if (_errorMessage != null && _departures.size() > 0 && !_isLoading) {
+            sub = "Offline · " + nowStr;
+            dotColor = 0xFF5252;
+            textColor = 0xFF8A80;
         } else {
             if (_modeLabel != null) {
                 sub = _modeLabel as String;
@@ -280,8 +296,8 @@ class DeparturesView extends WatchUi.View {
             if (_isLoading) {
                 sub = (sub.length() > 0) ? (sub + " · Lade...") : "Aktualisiere...";
                 dotColor = 0x40C4FF;
-            } else if (_lastUpdated != null) {
-                sub = (sub.length() > 0) ? (sub + " · " + (_lastUpdated as String)) : ("Stand " + (_lastUpdated as String));
+            } else {
+                sub = (sub.length() > 0) ? (sub + " · " + nowStr) : nowStr;
             }
 
             if (isCurrentFavorite() && !_isLoading) {
@@ -543,7 +559,9 @@ class DeparturesMenuDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         if (id != null && id instanceof Symbol) {
-            if (id == :fav) {
+            if (id == :traffic) {
+                TrafficInfoUi.openTrafficInfos(_view.getTrafficInfos());
+            } else if (id == :fav) {
                 _view.toggleFavorite();
             } else if (id == :refresh) {
                 _view.refresh();
@@ -567,10 +585,15 @@ class DeparturesDelegate extends WatchUi.BehaviorDelegate {
 
     function onMenu() as Boolean {
         var menu = new WatchUi.Menu2({ :title => "Optionen" });
+        var tInfos = _view.getTrafficInfos();
+        if (tInfos.size() > 0) {
+            var tSub = tInfos[0]["title"] as String;
+            menu.addItem(new WatchUi.MenuItem("Störungen (" + tInfos.size().toString() + ")", tSub, :traffic, null));
+        }
         if (_view.isCurrentFavorite()) {
-            menu.addItem(new WatchUi.MenuItem("Favorit entfernen", "GPS-Fallback löschen", :fav, null));
+            menu.addItem(new WatchUi.MenuItem("Favorit entfernen", "Aus Liste löschen", :fav, null));
         } else {
-            menu.addItem(new WatchUi.MenuItem("Als Favorit", "Als GPS-Fallback setzen", :fav, null));
+            menu.addItem(new WatchUi.MenuItem("Als Favorit", "Für GPS-Fallback speichern", :fav, null));
         }
         menu.addItem(new WatchUi.MenuItem("Aktualisieren", "Jetzt neu laden", :refresh, null));
         WatchUi.pushView(menu, new DeparturesMenuDelegate(_view), WatchUi.SLIDE_LEFT);

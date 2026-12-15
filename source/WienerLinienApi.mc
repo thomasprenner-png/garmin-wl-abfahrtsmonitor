@@ -14,8 +14,8 @@ class WienerLinienApi {
 
     // Accumulated results across batches
     private var _grouped as Dictionary<String, Dictionary>;
-    private var _trafficCount as Number;
-    private var _trafficTitle as String?;
+    private var _trafficSeen as Dictionary<String, Boolean>;
+    private var _trafficList as Array<Dictionary>;
     private var _stopTitle as String?;
     private var _anySuccess as Boolean;
     private var _lastError as String?;
@@ -29,8 +29,8 @@ class WienerLinienApi {
         _batchIndex = 0;
         _currentBatch = null;
         _grouped = {} as Dictionary<String, Dictionary>;
-        _trafficCount = 0;
-        _trafficTitle = null;
+        _trafficSeen = {} as Dictionary<String, Boolean>;
+        _trafficList = [] as Array<Dictionary>;
         _stopTitle = null;
         _anySuccess = false;
         _lastError = null;
@@ -40,8 +40,8 @@ class WienerLinienApi {
         _requestId++;
         _callback = callback;
         _grouped = {} as Dictionary<String, Dictionary>;
-        _trafficCount = 0;
-        _trafficTitle = null;
+        _trafficSeen = {} as Dictionary<String, Boolean>;
+        _trafficList = [] as Array<Dictionary>;
         _stopTitle = null;
         _anySuccess = false;
         _lastError = null;
@@ -189,7 +189,7 @@ class WienerLinienApi {
             }
         }
 
-        // Parse optional trafficInfos
+        // Parse & deduplicate active trafficInfos across batches
         var tInfos = dataDict["trafficInfos"];
         if (tInfos != null && tInfos instanceof Array) {
             var tArr = tInfos as Array;
@@ -199,9 +199,36 @@ class WienerLinienApi {
                     var tiDict = ti as Dictionary;
                     var status = tiDict["status"];
                     if (status == null || (status instanceof String && (status as String).equals("active"))) {
-                        _trafficCount++;
-                        if (_trafficTitle == null && tiDict["title"] instanceof String) {
-                            _trafficTitle = cleanText(tiDict["title"] as String);
+                        var title = (tiDict["title"] instanceof String) ? cleanText(tiDict["title"] as String) : "";
+                        var desc = (tiDict["description"] instanceof String) ? cleanText(tiDict["description"] as String) : "";
+                        var key = (tiDict["name"] instanceof String) ? (tiDict["name"] as String) : title;
+                        if (key.length() == 0) {
+                            key = desc;
+                        }
+                        if (key.length() > 0 && !_trafficSeen.hasKey(key) && _trafficList.size() < 8) {
+                            _trafficSeen[key] = true;
+                            var relLinesStr = "";
+                            var relLines = tiDict["relatedLines"];
+                            if (relLines instanceof Array) {
+                                var rlArr = relLines as Array;
+                                for (var r = 0; r < rlArr.size() && r < 5; r++) {
+                                    if (rlArr[r] instanceof String) {
+                                        if (relLinesStr.length() > 0) { relLinesStr = relLinesStr + ", "; }
+                                        relLinesStr = relLinesStr + (rlArr[r] as String);
+                                    }
+                                }
+                            }
+                            if (title.length() == 0) {
+                                title = (relLinesStr.length() > 0) ? ("Störung " + relLinesStr) : "Störung";
+                            }
+                            if (desc.length() == 0) {
+                                desc = title;
+                            }
+                            _trafficList.add({
+                                "title" => title,
+                                "description" => desc,
+                                "lines" => relLinesStr
+                            });
                         }
                     }
                 }
@@ -238,8 +265,8 @@ class WienerLinienApi {
 
         cb.invoke(true, {
             "departures" => rows,
-            "trafficCount" => _trafficCount,
-            "trafficTitle" => _trafficTitle,
+            "trafficCount" => _trafficList.size(),
+            "trafficInfos" => _trafficList,
             "stopTitle" => _stopTitle
         });
     }

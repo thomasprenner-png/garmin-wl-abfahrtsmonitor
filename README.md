@@ -14,7 +14,9 @@ Eine Connect IQ Watch-App (inkl. Glance-Ansicht) für **Garmin Forerunner 965**,
   - Störungs- und Stau-Indikator (`! Störung`, `Stau`)
   - Auto-Refresh alle 30 Sekunden (Fair-Use-konform) sowie manueller Refresh per `START`-Taste
   - Bedienung per Tasten (`UP`/`DOWN`/`START`/`BACK`) und Touchscreen (Wischen/Tippen)
-- **Favoriten-Fallback ohne GPS**: Über die `MENU`-Taste (lang drücken) in der Abfahrtsansicht lässt sich eine Station als Favorit speichern – im GPS-Suchbildschirm reicht dann ein Tipp (oder `START`), um sie direkt ohne GPS-Fix zu öffnen.
+- **Störungsdetails auf Abruf**: Bei aktiven Störungen erscheint ein Hinweis (`· !`) und im `MENU`-Menü der Punkt **„Störungen“** mit dem vollständigen Meldungstext.
+- **Bis zu 5 Favoriten (GPS-Fallback)**: Über die `MENU`-Taste (lang drücken) in der Abfahrtsansicht lassen sich bis zu 5 Stationen als Favoriten speichern – am GPS-Suchbildschirm reicht ein Tipp (oder `START`), um sie direkt ohne GPS-Fix zu öffnen.
+- **Live-Uhrzeit & Offline-Fallback**: Zeigt im Header immer die aktuelle Uhrzeit und behält bei einem kurzen Verbindungsabbruch die zuletzt geladenen Abfahrten sichtbar (`Offline · HH:MM`).
 - **Glance-Ansicht**: Zeigt in der Widget-Schleife die zuletzt gewählte Haltestelle als schnellen Einstieg.
 
 ## Bauen & im Simulator testen

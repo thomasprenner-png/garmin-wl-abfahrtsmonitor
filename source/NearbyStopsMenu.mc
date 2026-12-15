@@ -3,6 +3,61 @@ import Toybox.Lang;
 import Toybox.System;
 import Toybox.WatchUi;
 
+module FavoritesMenuUi {
+
+    function openFavorites(favs as Array<Dictionary>) as Void {
+        if (favs.size() == 0) {
+            return;
+        }
+        if (favs.size() == 1) {
+            openSingleFavorite(favs[0]);
+            return;
+        }
+        var menu = new WatchUi.Menu2({ :title => "Favoriten" });
+        for (var i = 0; i < favs.size(); i++) {
+            var f = favs[i];
+            var fName = f["name"] as String;
+            var fMode = f["modeLabel"];
+            var fSub = (fMode instanceof String) ? (fMode as String) : "Alle Linien";
+            menu.addItem(new WatchUi.MenuItem(fName, fSub, i, null));
+        }
+        WatchUi.pushView(menu, new FavoritesMenuDelegate(favs), WatchUi.SLIDE_LEFT);
+    }
+
+    function openSingleFavorite(fav as Dictionary) as Void {
+        var fDiva = fav["diva"] as Number;
+        var fName = fav["name"] as String;
+        var fMode = fav["modeLabel"] as String?;
+        var fStopIds = fav["stopIds"] as Array<String>?;
+        var depView = new DeparturesView(fDiva, fName, fMode, fStopIds);
+        WatchUi.pushView(depView, new DeparturesDelegate(depView), WatchUi.SLIDE_LEFT);
+    }
+}
+
+class FavoritesMenuDelegate extends WatchUi.Menu2InputDelegate {
+
+    private var _favs as Array<Dictionary>;
+
+    function initialize(favs as Array<Dictionary>) {
+        Menu2InputDelegate.initialize();
+        _favs = favs;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var id = item.getId();
+        if (id != null && id instanceof Number) {
+            var idx = id as Number;
+            if (idx >= 0 && idx < _favs.size()) {
+                FavoritesMenuUi.openSingleFavorite(_favs[idx]);
+            }
+        }
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+    }
+}
+
 class ModeChooserDelegate extends WatchUi.Menu2InputDelegate {
 
     private var _diva as Number;
@@ -63,14 +118,9 @@ class NearbyStopsDelegate extends WatchUi.Menu2InputDelegate {
         }
 
         if (idx == -2) {
-            var fav = FavoriteStore.getFavorite();
-            if (fav != null) {
-                var fDiva = fav["diva"] as Number;
-                var fName = fav["name"] as String;
-                var fMode = fav["modeLabel"] as String?;
-                var fStopIds = fav["stopIds"] as Array<String>?;
-                var depViewFav = new DeparturesView(fDiva, fName, fMode, fStopIds);
-                WatchUi.pushView(depViewFav, new DeparturesDelegate(depViewFav), WatchUi.SLIDE_LEFT);
+            var favs = FavoriteStore.getFavorites();
+            if (favs.size() > 0) {
+                FavoritesMenuUi.openFavorites(favs);
             }
             return;
         }
@@ -130,12 +180,15 @@ module NearbyStopsMenuBuilder {
             menu.addItem(new WatchUi.MenuItem(name, sub, i, null));
         }
 
-        var fav = FavoriteStore.getFavorite();
-        if (fav != null) {
-            var fName = fav["name"] as String;
-            var fMode = fav["modeLabel"];
+        var favs = FavoriteStore.getFavorites();
+        if (favs.size() == 1) {
+            var fName = favs[0]["name"] as String;
+            var fMode = favs[0]["modeLabel"];
             var fSub = (fMode instanceof String) ? (fName + " · " + (fMode as String)) : fName;
             menu.addItem(new WatchUi.MenuItem("Favorit", fSub, -2, null));
+        } else if (favs.size() > 1) {
+            var firstName = favs[0]["name"] as String;
+            menu.addItem(new WatchUi.MenuItem("Favoriten (" + favs.size().toString() + ")", firstName + ", ...", -2, null));
         }
 
         menu.addItem(new WatchUi.MenuItem("GPS aktualisieren", "Standort neu suchen", -1, null));

@@ -13,6 +13,7 @@ class MainView extends WatchUi.View {
     private var _gpsActive as Boolean;
     private var _forceFreshGps as Boolean;
     private var _menuShown as Boolean;
+    private var _logo as WatchUi.BitmapResource?;
 
     // Fallback coordinates: Stephansplatz, Wien
     private const VIENNA_CENTER_LAT = 48.20849d;
@@ -27,6 +28,7 @@ class MainView extends WatchUi.View {
         _gpsActive = false;
         _forceFreshGps = false;
         _menuShown = false;
+        _logo = WatchUi.loadResource(Rez.Drawables.AppLogo) as WatchUi.BitmapResource;
     }
 
     function requestFreshGps() as Void {
@@ -54,15 +56,10 @@ class MainView extends WatchUi.View {
         stopGps();
         stopAnimTimer();
 
-        var fav = FavoriteStore.getFavorite();
-        if (fav != null) {
+        var favs = FavoriteStore.getFavorites();
+        if (favs.size() > 0) {
             _menuShown = true;
-            var diva = fav["diva"] as Number;
-            var name = fav["name"] as String;
-            var modeLabel = fav["modeLabel"] as String?;
-            var stopIds = fav["stopIds"] as Array<String>?;
-            var depView = new DeparturesView(diva, name, modeLabel, stopIds);
-            WatchUi.pushView(depView, new DeparturesDelegate(depView), WatchUi.SLIDE_LEFT);
+            FavoritesMenuUi.openFavorites(favs);
             return;
         }
 
@@ -181,14 +178,12 @@ class MainView extends WatchUi.View {
         dc.drawArc(cx, cy, (w / 2) - 7, Graphics.ARC_COUNTER_CLOCKWISE, sweepStart, sweepEnd);
         dc.setPenWidth(1);
 
-        // Red WL emblem pill (proportional for 390px and 454px)
-        var badgeW = (w * 0.21).toNumber();
-        var badgeH = (h * 0.105).toNumber();
-        var badgeY = (h * 0.155).toNumber();
-        dc.setColor(0xE2001A, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(cx - (badgeW / 2), badgeY, badgeW, badgeH, 10);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, badgeY + (badgeH / 2), Graphics.FONT_SMALL, "WL", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        // App emblem logo at top
+        var logoY = (h * 0.145).toNumber();
+        if (_logo != null) {
+            var bmp = _logo as WatchUi.BitmapResource;
+            dc.drawBitmap(cx - (bmp.getWidth() / 2), logoY, bmp);
+        }
 
         // App Title
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
@@ -209,18 +204,20 @@ class MainView extends WatchUi.View {
         dc.setColor(0x9AA4B2, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, cardY + (cardH * 0.70).toNumber(), Graphics.FONT_XTINY, _subText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        // Bottom pill hint: Favorite fallback if set, otherwise Wien Zentrum
-        var fav = FavoriteStore.getFavorite();
+        // Bottom pill hint: Favorite(s) fallback if set, otherwise Wien Zentrum
+        var favs = FavoriteStore.getFavorites();
         var hintW = (w * 0.62).toNumber();
         var hintH = (h * 0.092).toNumber();
         var hintY = (h * 0.73).toNumber();
         dc.setColor(0x232833, Graphics.COLOR_TRANSPARENT);
         dc.fillRoundedRectangle(cx - (hintW / 2), hintY, hintW, hintH, hintH / 2);
 
-        if (fav != null) {
-            var favName = fav["name"] as String;
+        if (favs.size() > 0) {
+            var rawLabel = (favs.size() == 1)
+                ? (favs[0]["name"] as String)
+                : ("Favoriten (" + favs.size().toString() + ")");
             var maxHintW = hintW - 34;
-            var label = truncateHint(dc, favName, Graphics.FONT_XTINY, maxHintW);
+            var label = truncateHint(dc, rawLabel, Graphics.FONT_XTINY, maxHintW);
             var tw = dc.getTextWidthInPixels(label, Graphics.FONT_XTINY);
             var startX = cx - (tw / 2) + 6;
             dc.setColor(0xFFD54F, Graphics.COLOR_TRANSPARENT);
