@@ -308,6 +308,7 @@ class WienerLinienApi {
 
             var towards = baseTowards;
             var barrierFree = lineBarrierFree;
+            var cooling = false;
             var trafficjam = lineTrafficJam;
             var vType = lineType;
             var hasReal = (dtDict["timeReal"] != null) || lineRealtime;
@@ -322,6 +323,9 @@ class WienerLinienApi {
                 }
                 if (veh["barrierFree"] instanceof Boolean) {
                     barrierFree = veh["barrierFree"] as Boolean;
+                }
+                if (veh["cooling"] instanceof Boolean) {
+                    cooling = veh["cooling"] as Boolean;
                 }
                 if (veh["trafficjam"] instanceof Boolean) {
                     trafficjam = veh["trafficjam"] as Boolean;
@@ -338,7 +342,9 @@ class WienerLinienApi {
                     "towards" => towards,
                     "type" => vType,
                     "countdowns" => [countdown] as Array<Number>,
+                    "firstCd" => countdown,
                     "barrierFree" => barrierFree,
+                    "cooling" => cooling,
                     "realtime" => hasReal,
                     "trafficjam" => trafficjam
                 };
@@ -347,6 +353,11 @@ class WienerLinienApi {
                 var cds = existing["countdowns"] as Array<Number>;
                 if (cds.size() < 6) {
                     cds.add(countdown);
+                }
+                if (countdown < (existing["firstCd"] as Number)) {
+                    existing["firstCd"] = countdown;
+                    existing["barrierFree"] = barrierFree;
+                    existing["cooling"] = cooling;
                 }
                 if (trafficjam) {
                     existing["trafficjam"] = true;

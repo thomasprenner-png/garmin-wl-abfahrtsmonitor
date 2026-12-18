@@ -1,7 +1,9 @@
+import Toybox.Application.Storage;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
+import Toybox.Time;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
@@ -117,11 +119,42 @@ class DeparturesView extends WatchUi.View {
             }
 
             _errorMessage = null;
+            saveGlanceSnapshot();
         } else {
             // Keep existing _departures on temporary error; only full-screen error if empty
             _errorMessage = (result instanceof String) ? (result as String) : "Fehler beim Laden";
         }
         WatchUi.requestUpdate();
+    }
+
+    private function saveGlanceSnapshot() as Void {
+        if (_departures.size() == 0) {
+            return;
+        }
+        var bestRow = null as Dictionary?;
+        var bestCd = 9999;
+        for (var i = 0; i < _departures.size(); i++) {
+            var row = _departures[i];
+            var cds = row["countdowns"] as Array<Number>;
+            if (cds.size() > 0 && cds[0] < bestCd) {
+                bestCd = cds[0];
+                bestRow = row;
+            }
+        }
+        if (bestRow == null) {
+            return;
+        }
+        var nowSec = Time.now().value();
+        var bCds = (bestRow as Dictionary)["countdowns"] as Array<Number>;
+        Storage.setValue("glanceStop", _stopName);
+        Storage.setValue("glanceLine", (bestRow as Dictionary)["line"] as String);
+        Storage.setValue("glanceEpoch1", nowSec + (bCds[0] * 60));
+        if (bCds.size() > 1) {
+            Storage.setValue("glanceEpoch2", nowSec + (bCds[1] * 60));
+        } else {
+            Storage.deleteValue("glanceEpoch2");
+        }
+        Storage.setValue("glanceSavedAt", nowSec);
     }
 
     function scrollDown() as Void {
@@ -350,6 +383,8 @@ class DeparturesView extends WatchUi.View {
         var cds = item["countdowns"] as Array<Number>;
         var trafficjam = item["trafficjam"] as Boolean;
         var realtime = item["realtime"] as Boolean;
+        var barrierFree = (item["barrierFree"] instanceof Boolean) ? (item["barrierFree"] as Boolean) : false;
+        var cooling = (item["cooling"] instanceof Boolean) ? (item["cooling"] as Boolean) : false;
 
         // Sleek dark card container
         dc.setColor(0x181B22, Graphics.COLOR_TRANSPARENT);
@@ -426,13 +461,45 @@ class DeparturesView extends WatchUi.View {
             nextStr = (nextStr.length() > 0) ? ("Plan · " + nextStr) : "Planzeit";
         }
 
+        // Measure subtle vehicle hints (snowflake + NF) right-aligned right next to the current countdown
+        var subH = dc.getFontHeight(Graphics.FONT_XTINY);
+        var subY = y + cardH - subH - 5;
+        var hintCy = subY + (subH / 2);
+
+        var nfW = barrierFree ? dc.getTextWidthInPixels("NF", Graphics.FONT_XTINY) : 0;
+        var snowW = cooling ? 12 : 0;
+        var gapBetween = (cooling && barrierFree) ? 5 : 0;
+        var hintsTotalW = snowW + gapBetween + nfW;
+
+        var hintsRightX = textX + maxTextW;
+        var showHints = (hintsTotalW > 0) && (maxTextW - hintsTotalW >= 36);
+        var maxSubW = showHints ? (maxTextW - hintsTotalW - 8) : maxTextW;
+
         if (nextStr.length() > 0) {
             dc.setColor(trafficjam ? 0xFF8A65 : 0x8E99A8, Graphics.COLOR_TRANSPARENT);
-            var subTrunc = truncateToWidth(dc, nextStr, Graphics.FONT_XTINY, maxTextW);
-            var subH = dc.getFontHeight(Graphics.FONT_XTINY);
-            var subY = y + cardH - subH - 5;
+            var subTrunc = truncateToWidth(dc, nextStr, Graphics.FONT_XTINY, maxSubW);
             dc.drawText(textX, subY, Graphics.FONT_XTINY, subTrunc, Graphics.TEXT_JUSTIFY_LEFT);
         }
+
+        if (showHints) {
+            var curX = hintsRightX - hintsTotalW;
+            if (cooling) {
+                drawSnowflake(dc, curX + 5, hintCy, 0x4FC3F7);
+                curX += snowW + gapBetween;
+            }
+            if (barrierFree) {
+                dc.setColor(0x6B7A8C, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(curX, subY, Graphics.FONT_XTINY, "NF", Graphics.TEXT_JUSTIFY_LEFT);
+            }
+        }
+    }
+
+    private function drawSnowflake(dc as Dc, cx as Number, cy as Number, color as Number) as Void {
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(cx, cy - 5, cx, cy + 5);
+        dc.drawLine(cx - 5, cy, cx + 5, cy);
+        dc.drawLine(cx - 3, cy - 3, cx + 3, cy + 3);
+        dc.drawLine(cx - 3, cy + 3, cx + 3, cy - 3);
     }
 
     private function drawScrollbarArc(dc as Dc, cx as Number, cy as Number, radius as Number) as Void {
