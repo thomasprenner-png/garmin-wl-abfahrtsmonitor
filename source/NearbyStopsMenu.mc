@@ -93,6 +93,37 @@ class ModeChooserDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
+class SettingsMenuDelegate extends WatchUi.Menu2InputDelegate {
+
+    private var _mainView as MainView;
+    private var _stops as Array<Dictionary>;
+    private var _changed as Boolean;
+
+    function initialize(mainView as MainView, stops as Array<Dictionary>) {
+        Menu2InputDelegate.initialize();
+        _mainView = mainView;
+        _stops = stops;
+        _changed = false;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var id = item.getId();
+        if (id != null && id instanceof Symbol && id == :favsAtTop && item instanceof WatchUi.ToggleMenuItem) {
+            var toggle = item as WatchUi.ToggleMenuItem;
+            FavoriteStore.setFavoritesAtTop(toggle.isEnabled());
+            _changed = true;
+        }
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        if (_changed) {
+            var rebuilt = NearbyStopsMenuBuilder.buildMenu(_stops);
+            WatchUi.switchToView(rebuilt, new NearbyStopsDelegate(_mainView, _stops), WatchUi.SLIDE_IMMEDIATE);
+        }
+    }
+}
+
 class NearbyStopsDelegate extends WatchUi.Menu2InputDelegate {
 
     private var _mainView as MainView;
@@ -122,6 +153,20 @@ class NearbyStopsDelegate extends WatchUi.Menu2InputDelegate {
             if (favs.size() > 0) {
                 FavoritesMenuUi.openFavorites(favs);
             }
+            return;
+        }
+
+        if (idx == -3) {
+            var settingsMenu = new WatchUi.Menu2({ :title => "Einstellungen" });
+            var atTop = FavoriteStore.getFavoritesAtTop();
+            settingsMenu.addItem(new WatchUi.ToggleMenuItem(
+                "Favoriten oben",
+                { :enabled => "Ganz oben in Liste", :disabled => "Ganz unten (Standard)" },
+                :favsAtTop,
+                atTop,
+                null
+            ));
+            WatchUi.pushView(settingsMenu, new SettingsMenuDelegate(_mainView, _stops), WatchUi.SLIDE_LEFT);
             return;
         }
 
@@ -163,8 +208,26 @@ class NearbyStopsDelegate extends WatchUi.Menu2InputDelegate {
 
 module NearbyStopsMenuBuilder {
 
+    function addFavoritesEntry(menu as WatchUi.Menu2) as Void {
+        var favs = FavoriteStore.getFavorites();
+        if (favs.size() == 1) {
+            var fName = favs[0]["name"] as String;
+            var fMode = favs[0]["modeLabel"];
+            var fSub = (fMode instanceof String) ? (fName + " · " + (fMode as String)) : fName;
+            menu.addItem(new WatchUi.MenuItem("Favorit", fSub, -2, null));
+        } else if (favs.size() > 1) {
+            var firstName = favs[0]["name"] as String;
+            menu.addItem(new WatchUi.MenuItem("Favoriten (" + favs.size().toString() + ")", firstName + ", ...", -2, null));
+        }
+    }
+
     function buildMenu(stops as Array<Dictionary>) as WatchUi.Menu2 {
         var menu = new WatchUi.Menu2({ :title => "Haltestellen" });
+        var favsAtTop = FavoriteStore.getFavoritesAtTop();
+
+        if (favsAtTop) {
+            addFavoritesEntry(menu);
+        }
 
         for (var i = 0; i < stops.size(); i++) {
             var s = stops[i];
@@ -180,18 +243,13 @@ module NearbyStopsMenuBuilder {
             menu.addItem(new WatchUi.MenuItem(name, sub, i, null));
         }
 
-        var favs = FavoriteStore.getFavorites();
-        if (favs.size() == 1) {
-            var fName = favs[0]["name"] as String;
-            var fMode = favs[0]["modeLabel"];
-            var fSub = (fMode instanceof String) ? (fName + " · " + (fMode as String)) : fName;
-            menu.addItem(new WatchUi.MenuItem("Favorit", fSub, -2, null));
-        } else if (favs.size() > 1) {
-            var firstName = favs[0]["name"] as String;
-            menu.addItem(new WatchUi.MenuItem("Favoriten (" + favs.size().toString() + ")", firstName + ", ...", -2, null));
+        if (!favsAtTop) {
+            addFavoritesEntry(menu);
         }
 
         menu.addItem(new WatchUi.MenuItem("GPS aktualisieren", "Standort neu suchen", -1, null));
+        var settingsSub = favsAtTop ? "Favoriten: Oben" : "Favoriten: Unten";
+        menu.addItem(new WatchUi.MenuItem("Einstellungen", settingsSub, -3, null));
         return menu;
     }
 }

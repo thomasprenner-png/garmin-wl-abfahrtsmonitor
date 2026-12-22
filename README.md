@@ -15,7 +15,7 @@ Eine Connect IQ Watch-App (inkl. Glance-Ansicht) für **Garmin Forerunner 965**,
   - Auto-Refresh alle 30 Sekunden (Fair-Use-konform) sowie manueller Refresh per `START`-Taste
   - Bedienung per Tasten (`UP`/`DOWN`/`START`/`BACK`) und Touchscreen (Wischen/Tippen)
 - **Störungsdetails auf Abruf**: Bei aktiven Störungen erscheint ein Hinweis (`· !`) und im `MENU`-Menü der Punkt **„Störungen“** mit dem vollständigen Meldungstext.
-- **Bis zu 5 Favoriten (GPS-Fallback)**: Über die `MENU`-Taste (lang drücken) in der Abfahrtsansicht lassen sich bis zu 5 Stationen als Favoriten speichern – am GPS-Suchbildschirm reicht ein Tipp (oder `START`), um sie direkt ohne GPS-Fix zu öffnen.
+- **Bis zu 5 Favoriten (GPS-Fallback) & Einstellungen**: Über die `MENU`-Taste (lang drücken) in der Abfahrtsansicht lassen sich bis zu 5 Stationen als Favoriten speichern – am GPS-Suchbildschirm reicht ein Tipp (oder `START`), um sie direkt ohne GPS-Fix zu öffnen. Unter **Einstellungen** (am Ende der Haltestellenliste) lässt sich festlegen, ob die Favoriten in der Stationsliste ganz unten (Standard) oder ganz oben erscheinen.
 - **Dezente Fahrzeughinweise**: Zeigt neben den Folgeabfahrten eine kleine eisblaue Schneeflocke bei klimatisierten Fahrzeugen (`cooling`) sowie ein dezentes `NF` bei Niederflur/Barrierefreiheit (`barrierFree`).
 - **Live-Uhrzeit & Offline-Fallback**: Zeigt im Header immer die aktuelle Uhrzeit und behält bei einem kurzen Verbindungsabbruch die zuletzt geladenen Abfahrten sichtbar (`Offline · HH:MM`).
 - **Smarte Glance-Ansicht**: Zeigt in der Widget-Schleife bis zu 15 Minuten nach dem letzten Öffnen den weiterlaufenden Countdown der nächsten Abfahrt (ohne Extra-Akkuverbrauch), danach die zuletzt gewählte Haltestelle.

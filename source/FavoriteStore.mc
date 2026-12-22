@@ -13,7 +13,17 @@ module FavoriteStore {
     // v2: Stored as newline-free packed string "diva~name~mode~stopIds;;diva2~..."
     // Avoids nested Array<String> type-checker issues with Storage.setValue
     const KEY_FAVS_V2 = "favorites_v2";
+    const KEY_FAVS_AT_TOP = "favsAtTop";
     const MAX_FAVORITES = 5;
+
+    function getFavoritesAtTop() as Boolean {
+        var val = Storage.getValue(KEY_FAVS_AT_TOP);
+        return (val instanceof Boolean) ? (val as Boolean) : false;
+    }
+
+    function setFavoritesAtTop(atTop as Boolean) as Void {
+        Storage.setValue(KEY_FAVS_AT_TOP, atTop);
+    }
 
     function getFavorites() as Array<Dictionary> {
         migrateLegacyIfNeeded();
